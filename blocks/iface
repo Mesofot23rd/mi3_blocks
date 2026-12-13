@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+# Copyright (C) 2014 Julien Bonjean <julien@bonjean.info>
+# Copyright (C) 2014 Alexander Keller <github@nycroth.com>
+
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+#------------------------------------------------------------------------
+
+LABEL=""
+ADDRESS_FAMILY="inet"
+
+INTERFACE=""
+HAS_INTERNET=false
+
+# Try to find the interface with an internet route
+ROUTE_INFO=$(ip route get 8.8.8.8 2>/dev/null)
+if [[ -n "${ROUTE_INFO}" ]]; then
+    INTERFACE=$(echo "${ROUTE_INFO}" | grep -Po '(?<=(dev )).*(?= src)')
+    HAS_INTERNET=true
+fi
+
+# Exit if there is no default route  - hide the block
+[[ -z "$INTERFACE" ]] && exit
+
+# Get the state[dormant,up,down,unknown] of the network device
+STATE=$(cat /sys/class/net/$INTERFACE/operstate)
+
+# Check if interface actually exists and is up
+if [[ ! -d /sys/class/net/${INTERFACE} ]] || [[ "$STATE" = "down" ]]; then
+    exit 0
+fi
+
+###############################################################################################
+# set block LABEL
+case $INTERFACE in
+    "wlan0") LABEL="WLAN:" ;;
+    "wlp2s0") LABEL="WLAN:" ;;
+    "enp1s0") LABEL="ETH" ;;
+    "enp0s20f0u3") LABEL="USB:" ;;
+esac
+
+###############################################################################################
+
+PREV_FILE="/tmp/.bandwidth"
+PREV_IN=0
+PREV_OUT=0
+
+if [[ -f "${PREV_FILE}" ]]; then
+    readarray -t PREV <"${PREV_FILE}"
+    PREV_IN=${PREV[0]:-0}
+    PREV_OUT=${PREV[1]:-0}
+fi
+
+BANDWIDTH=$(grep "${INTERFACE}" /proc/net/dev | awk -F: '{print $2}' | awk '{print $1" "$9}')
+if [[ -z "${BANDWIDTH}" ]]; then
+    exit 0
+fi
+
+BYTES_IN=$(echo "${BANDWIDTH}" | awk '{print $1}')
+BYTES_OUT=$(echo "${BANDWIDTH}" | awk '{print $2}')
+
+# Save for next run
+echo "${BYTES_IN}" >"${PREV_FILE}"
+echo "${BYTES_OUT}" >>"${PREV_FILE}"
+
+DIFF_IN=$((BYTES_IN - PREV_IN))
+DIFF_OUT=$((BYTES_OUT - PREV_OUT))
+
+format_speed()
+{
+    local bytes=$1
+    if [[ ${bytes} -lt 1024 ]]; then
+        echo "${bytes} B/s"
+    elif [[ ${bytes} -lt 1048576 ]]; then
+        echo "$(awk "BEGIN {printf \"%.1f\", ${bytes}/1024}") kB/s"
+    else
+        echo "$(awk "BEGIN { printf \"%.1f\", ${bytes}/1048576 }") mB/s"
+    fi
+}
+
+get_speed_color()
+{
+    local bytes=$1
+    if [[ ${bytes} -lt 1024 ]]; then
+        echo "#FF3B00"
+    elif [[ ${bytes} -lt 102400 ]]; then
+        echo "#FFA200"
+    elif [[ ${bytes} -lt 512000 ]]; then
+        echo "#FFD800"
+    elif [[ ${bytes} -lt 1048576 ]]; then
+        echo "#ABF501"
+    else
+        echo "#73F800"
+    fi
+}
+
+USAGE_IN=$(format_speed ${DIFF_IN})
+USAGE_OUT=$(format_speed ${DIFF_OUT})
+IN_COLOR=$(get_speed_color ${DIFF_IN})
+OUT_COLOR=$(get_speed_color ${DIFF_OUT})
+
+BANDWIDTH_FULL_TEXT="<span color='${IN_COLOR}'> ${USAGE_IN} </span> <span color='${OUT_COLOR}'> ${USAGE_OUT}</span>"
+BANDWIDTH_SHORT_TEXT="<span color='${IN_COLOR}'> </span> <span color='${OUT_COLOR}'></span>"
+
+#######################################################################################################
+##Get WIFI_NAME
+if command -v iw >/dev/null; then
+    WIFI_NAME=$(nmcli -t -f active,ssid dev wifi | grep '^yes:' | cut -d: -f2)
+fi
+
+#######################################################################################################
+#Get IP ADDRESS (IPv4 only)
+IP_ADDRESS=$(ip -4 addr show "${INTERFACE}" | grep -oP '(?<=inet\s)[0-9]+(\.[0-9]+){3}' | head -n 1)
+
+case $BLOCK_BUTTON in
+    3) WIFI_NAME=$IP_ADDRESS ;;
+esac
+
+if [[ "$STATE" == "dormant" ]]; then
+    echo "[ $LABEL $WIFI_NAME ]"
+    echo "[ $LABEL $WIFI_NAME ]"
+    echo "#04FF00"
+else
+    echo "[ $LABEL $WIFI_NAME $BANDWIDTH_FULL_TEXT ]"
+    echo "[ $WIFI_NAME $BANDWIDTH_SHORT_TEXT ]"
+    echo "#04FF00"
+fi

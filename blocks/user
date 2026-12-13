@@ -1,0 +1,10 @@
+#!/usr/bin/bash
+echo "[  ${USER} ]"
+echo "[  ${USER} ]"
+echo "#5EB7FF"
+
+if [[ $(id -u) -eq 0 ]]; then
+    echo "[  ${USER} ]"
+    echo "[  ]"
+    echo "#FF0000"
+fi

@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+
+BACKLIGHT="/sys/class/backlight/intel_backlight"
+MAX_BRIGHTNESS=$(cat "$BACKLIGHT/max_brightness")
+CURRENT_BRIGHTNESS=$(cat "$BACKLIGHT/brightness")
+BRIGHTNESS_PERCENTAGE=$((CURRENT_BRIGHTNESS * 100 / MAX_BRIGHTNESS))
+
+# case $BLOCK_BUTTON in
+#     1) xbacklight -dec 5 ;; #left click
+#     3) xbacklight -inc 5 ;;  # right click
+#     4) xbacklight -inc 5 ;;  # scroll up
+#     5) xbacklight -dec 5 ;;  # scroll down
+#     2) xset dpms force off ;;
+# esac
+
+case $BLOCK_BUTTON in
+    1) brightnessctl -q set 2%- ;; #left click
+    3) brightnessctl -q set +2% ;; # right click
+    4) brightnessctl -q set +2% ;; # scroll up
+    5) brightnessctl -q set 2%- ;; # scroll down
+    2) xset dpms force off ;;
+esac
+
+echo "[☀ ${BRIGHTNESS_PERCENTAGE}%]"
+echo "[☀ ${BRIGHTNESS_PERCENTAGE}%]"
+echo "#919190"

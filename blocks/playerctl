@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# i3blocks media controller for VLC (MPRIS via playerctl).
+# Icons only -- no track metadata is printed.
+#
+# Mouse bindings ($BLOCK_BUTTON):
+#   1  left click        previous track
+#   2  middle click      stop
+#   3  right click       next track
+#   4  scroll up         play /pause
+#   5  scroll down       play /pause
+#   6  scroll left       shuffle on / off
+#   7  scroll right      cycle repeat: off -> playlist -> song -> off
+#
+# The player name comes from BLOCK_INSTANCE (set `instance=vlc` in config).
+
+PLAYER="${BLOCK_INSTANCE:-vlc}"
+CTL=(playerctl --player="${PLAYER}")
+
+# Hide the block when the player is not running / not controllable.
+"${CTL[@]}" status >/dev/null 2>&1 || exit 0
+
+case "${BLOCK_BUTTON}" in
+    1) "${CTL[@]}" previous ;;
+    2) "${CTL[@]}" stop ;;
+    3) "${CTL[@]}" next ;;
+    4) "${CTL[@]}" play-pause ;;
+    5) "${CTL[@]}" play-pause ;;
+    6) "${CTL[@]}" shuffle Toggle ;;
+    7)
+        case "$("${CTL[@]}" loop 2>/dev/null)" in
+            None) "${CTL[@]}" loop Playlist ;;  # no repeat -> repeat playlist
+            Playlist) "${CTL[@]}" loop Track ;; # repeat playlist -> repeat song
+            *) "${CTL[@]}" loop None ;;         # repeat song -> no repeat
+        esac
+        ;;
+esac
+
+# ---- Icons (Nerd Font / Material Design) ----------------------------------
+ICON_NOTE='󰎇'            # md-music_note
+ICON_PLAY='󰐊'            # md-play
+ICON_PAUSE='󰏤'           # md-pause
+ICON_STOP='󰓛'            # md-stop
+ICON_SHUFFLE='󰒝'         # md-shuffle
+ICON_REPEAT_PLAYLIST='󰑖' # md-repeat
+ICON_REPEAT_SONG='󰑘'     # md-repeat_once
+
+# ---- Read state back after the action -------------------------------------
+STATUS="$("${CTL[@]}" status 2>/dev/null)"
+SHUFFLE="$("${CTL[@]}" shuffle 2>/dev/null)"
+LOOP="$("${CTL[@]}" loop 2>/dev/null)"
+
+case "${STATUS}" in
+    Playing)
+        STATE_ICON="${ICON_PLAY}"
+        COLOR='#04FF00'
+        ;;
+    Paused)
+        STATE_ICON="${ICON_PAUSE}"
+        COLOR='#FFD700'
+        ;;
+    *)
+        STATE_ICON="${ICON_STOP}"
+        COLOR='#919190'
+        ;;
+esac
+
+INDICATORS=()
+[[ "${SHUFFLE}" == "On" ]] && INDICATORS+=("${ICON_SHUFFLE}")
+case "${LOOP}" in
+    Playlist) INDICATORS+=("${ICON_REPEAT_PLAYLIST}") ;;
+    Track) INDICATORS+=("${ICON_REPEAT_SONG}") ;;
+esac
+
+FULL="[ ${ICON_NOTE} ${STATE_ICON}"
+for icon in "${INDICATORS[@]}"; do
+    FULL+=" ${icon}"
+done
+FULL+=" ]"
+
+SHORT="[ ${STATE_ICON} ]"
+
+echo "${FULL}"
+echo "${SHORT}"
+echo "${COLOR}"

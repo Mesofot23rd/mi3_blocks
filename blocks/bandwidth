@@ -1,0 +1,114 @@
+#!/bin/bash
+
+# Requires markup=pango in i3blocks config for this block
+
+INTERFACE=""
+HAS_INTERNET=false
+NET="/sys/class/net"
+
+# Try to find the interface with an internet route
+ROUTE_INFO=$(ip route get 8.8.8.8 2>/dev/null)
+if [[ -n "${ROUTE_INFO}" ]]; then
+    INTERFACE=$(echo "${ROUTE_INFO}" | grep -Po '(?<=(dev )).*(?= src)')
+    HAS_INTERNET=true
+fi
+
+# Fallback to any active wifi interface
+if [[ -z "${INTERFACE}" ]]; then
+    INTERFACE=$(iw dev 2>/dev/null | awk '/Interface/{print $2}' | head -1)
+fi
+
+# No interface at all - hide the block
+if [[ -z "${INTERFACE}" ]]; then
+    exit 0
+fi
+
+# Check if interface actually exists and is up
+if [[ ! -d /sys/class/net/${INTERFACE} ]] || [[ "$(cat /sys/class/net/${INTERFACE}/operstate)" = "down" ]]; then
+    exit 0
+fi
+
+PREV_FILE="/tmp/.bandwidth"
+PREV_IN=0
+PREV_OUT=0
+
+if [[ -f "${PREV_FILE}" ]]; then
+    readarray -t PREV <"${PREV_FILE}"
+    PREV_IN=${PREV[0]:-0}
+    PREV_OUT=${PREV[1]:-0}
+fi
+
+BANDWIDTH=$(grep "${INTERFACE}" /proc/net/dev | awk -F: '{print $2}' | awk '{print $1" "$9}')
+if [[ -z "${BANDWIDTH}" ]]; then
+    exit 0
+fi
+
+BYTES_IN=$(echo "${BANDWIDTH}" | awk '{print $1}')
+BYTES_OUT=$(echo "${BANDWIDTH}" | awk '{print $2}')
+
+# Save for next run
+echo "${BYTES_IN}" >"${PREV_FILE}"
+echo "${BYTES_OUT}" >>"${PREV_FILE}"
+
+# First run - no data yet
+if [[ "${PREV_IN}" -eq 0 ]] && [[ "${PREV_OUT}" -eq 0 ]]; then
+    if [[ "$HAS_INTERNET" = false ]]; then
+        echo "<span color='#ADB0BB'>  </span>"
+        echo "  "
+        echo "#ADB0BB"
+    else
+        echo "?"
+        echo "?"
+        echo ""
+    fi
+    exit
+fi
+
+DIFF_IN=$((BYTES_IN - PREV_IN))
+DIFF_OUT=$((BYTES_OUT - PREV_OUT))
+
+format_speed()
+{
+    local bytes=$1
+    if [[ ${bytes} -lt 1024 ]]; then
+        echo "${bytes} B/s"
+    elif [[ ${bytes} -lt 1048576 ]]; then
+        echo "$(awk "BEGIN {printf \"%.1f\", ${bytes}/1024}") kB/s"
+    else
+        echo "$(awk "BEGIN { printf \"%.1f\", ${bytes}/1048576 }") mB/s"
+    fi
+}
+
+get_speed_color()
+{
+    local bytes=$1
+    if [[ ${bytes} -lt 1024 ]]; then
+        echo "#FF3B00"
+    elif [[ ${bytes} -lt 30720 ]]; then
+        echo "#FF6F00"
+    elif [[ ${bytes} -lt 102400 ]]; then
+        echo "#FFA200"
+    elif [[ ${bytes} -lt 512000 ]]; then
+        echo "#FFD800"
+    elif [[ ${bytes} -lt 1048576 ]]; then
+        echo "#ABF501"
+    else
+        echo "#73F800"
+    fi
+}
+
+USAGE_IN=$(format_speed ${DIFF_IN})
+USAGE_OUT=$(format_speed ${DIFF_OUT})
+IN_COLOR=$(get_speed_color ${DIFF_IN})
+OUT_COLOR=$(get_speed_color ${DIFF_OUT})
+
+if [[ "$HAS_INTERNET" = true ]]; then
+    FULL_TEXT="[ <span color='${IN_COLOR}'>${USAGE_IN} </span> <span color='${OUT_COLOR}'> ${USAGE_OUT}</span> ]"
+    SHORT_TEXT="[ <span color='${IN_COLOR}'></span> <span color='${OUT_COLOR}'></span> ]"
+    # SHORT_TEXT="[ ${}    ${USAGE_OUT} ]"
+
+    echo "${FULL_TEXT}"
+    echo "${SHORT_TEXT}"
+    echo "#ADB0BB"
+    # echo "$COLOR}"
+fi

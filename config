@@ -1,0 +1,66 @@
+# Please see man i3blocks for a complete reference!
+# The man page is also hosted at http://vivien.github.io/i3blocks
+#
+# List of valid properties:
+#
+# align
+# color
+# command
+# full_text
+# instance
+# interval
+# label
+# min_width
+# name
+# separator
+# separator_block_width
+# short_text
+# signal
+# urgent
+
+# Global properties
+#
+# The top properties below are applied to every block, but can be overridden.
+# Each block command defaults to the script name to avoid boilerplate.
+#command=/usr/lib/i3blocks/$BLOCK_NAME
+command=~/.config/i3blocks/blocks/$BLOCK_NAME
+separator_block_width=6
+markup=pango
+
+[iface]
+interval=2
+
+[bluetooth]
+interval=10
+
+# Media controls for VLC (icons only). Buttons:
+# 1 play/pause, 2 stop, 3 next, 4 previous, 5 next, 6 shuffle, 7 repeat cycle
+[playerctl]
+instance=vlc
+interval=2
+
+[audio]
+interval=3
+
+#[microphone]
+#interval=5
+
+[backlight]
+interval=2
+
+[battery]
+instance=0
+interval=5
+
+[date]
+interval=1
+
+[space]
+interval=20
+
+[cpu]
+interval=2
+
+#[user]
+#interval=once
+

@@ -1,0 +1,23 @@
+#!/bin/bash
+
+# Middle click
+if [[ "${BLOCK_BUTTON}" -eq 2 ]]; then
+    bluetooth toggle
+# Left click
+# elif [[ "${BLOCK_BUTTON}" -eq 1 ]]; then
+#   sudo bluetooth on
+# Right click
+# elif [[ "${BLOCK_BUTTON}" -eq 3 ]]; then
+#   sudo bluetooth off
+fi
+
+BT="/sys/class/bluetooth/"
+BT_DEVICE="hci0"
+
+STATUS=$(bluetooth | grep -wo 'on')
+
+if [[ "${STATUS}" = "on" ]]; then
+    echo "[󰂯]"
+    echo "[󰂯]"
+    echo "#04FF00"
+fi

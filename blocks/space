@@ -1,0 +1,50 @@
+#!/bin/bash
+
+INSTANCE="${BLOCK_INSTANCE}"
+
+if [[ "${INSTANCE}" = "" ]]; then
+    INSTANCE="$HOME;free"
+fi
+
+DISPLAY=$(echo "${INSTANCE}" | awk -F ';' '{print $2}')
+INSTANCE=$(echo "${INSTANCE}" | awk -F ';' '{print $1}')
+
+if [[ "${DISPLAY}" = "" ]]; then
+    DISPLAY="free"
+fi
+
+# Get raw byte values
+RAW_VARS=$(df -B1 "${INSTANCE}" | tail -n 1)
+USED_BYTES=$(echo "${RAW_VARS}" | awk '{print $3}')
+FREE_BYTES=$(echo "${RAW_VARS}" | awk '{print $4}')
+TOTAL_BYTES=$(echo "${RAW_VARS}" | awk '{print $2}')
+PERC_SPACE=$(echo "${RAW_VARS}" | awk '{print $5}' | tr -d '%')
+
+# Convert bytes to GB with 2 decimal places
+USED_GB=$(awk "BEGIN {printf \"%.3f\", ${USED_BYTES}/1024/1024/1024}")
+FREE_GB=$(awk "BEGIN {printf \"%.3f\", ${FREE_BYTES}/1024/1024/1024}")
+TOTAL_GB=$(awk "BEGIN {printf \"%.3f\", ${TOTAL_BYTES}/1024/1024/1024}")
+
+if [[ "${DISPLAY}" = "max" ]]; then
+    VALUE="${TOTAL_GB} GB"
+elif [[ "${DISPLAY}" = "used" ]]; then
+    VALUE="${USED_GB} GB"
+elif [[ "${DISPLAY}" = "free" ]]; then
+    VALUE="${FREE_GB} GB"
+elif [[ "${DISPLAY}" = "perc" ]]; then
+    VALUE="${PERC_SPACE}%"
+fi
+
+if [[ "${PERC_SPACE}" -gt 90 ]]; then
+    COLOR="#FF0500"
+elif [[ "${PERC_SPACE}" -gt 80 ]]; then
+    COLOR="#FFA200"
+elif [[ "${PERC_SPACE}" -gt 70 ]]; then
+    COLOR="#ABF500"
+elif [[ "${PERC_SPACE}" -gt 60 ]]; then
+    COLOR="#04FF00"
+fi
+
+echo "[   ${VALUE} ]"
+echo "[   ]"
+echo "${COLOR}"

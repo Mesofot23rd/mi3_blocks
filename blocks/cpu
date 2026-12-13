@@ -1,0 +1,105 @@
+#!/bin/bash
+
+# Right click
+# if [[ "${BLOCK_BUTTON}" -eq 3 ]]; then
+# 	alacritty -e htop &
+# fi
+
+#################################################################################
+# CPU TEMPERATURE
+# Adjust the path to your temperature sensor file if necessary
+TEMP=$(cat /sys/class/thermal/thermal_zone0/temp)
+TEMP_C=$(awk "BEGIN {printf \"%.1f\", ${TEMP}/1000}") # Convert to Celsius
+# TEMP_C=$(echo "scale=1; $TEMP / 1000" | bc)  # Convert to Celsius
+
+if [[ "${TEMP_C%.*}" -gt 90 ]]; then
+    TEMP_COLOR="#d7191c"
+elif [[ "${TEMP_C%.*}" -gt 80 ]]; then
+    TEMP_COLOR="#f18e2b"
+elif [[ "${TEMP_C%.*}" -gt 70 ]]; then
+    TEMP_COLOR="#ffffbf"
+elif [[ "${TEMP_C%.*}" -gt 60 ]]; then
+    TEMP_COLOR="#00a6ca"
+else
+    TEMP_COLOR="#2c7bb6"
+fi
+
+#################################################################################
+# RAM USAGE
+# Get total and used RAM in MB
+# TOTAL_RAM=$(free -m | awk '/^Mem:/{print $2}')
+# USED_RAM=$(free -m | awk '/^Mem:/{print $3}')
+# USED_RAM_PERCENTAGE=$((USED_RAM * 100 / TOTAL_RAM))
+
+# if [[ "${USED_RAM_PERCENTAGE%.*}" -gt 90 ]]; then
+#     RAM_COLOR="#d7191c"
+# elif [[ "${USED_RAM_PERCENTAGE%.*}" -gt 80 ]]; then
+#     RAM_COLOR="#f18e2b"
+# elif [[ "${USED_RAM_PERCENTAGE%.*}" -gt 70 ]]; then
+#     RAM_COLOR="#D7C419"
+# elif [[ "${USED_RAM_PERCENTAGE%.*}" -gt 60 ]]; then
+#     RAM_COLOR="#00a6ca"
+# else
+#     RAM_COLOR="#2c7bb6"
+# fi
+
+# <span color='${RAM_COLOR}'> RAM: ${USED_RAM}/${TOTAL_RAM} MB </span>]
+#################################################################################
+#CPU USAGE/LOAD
+
+PREV_TOTAL=""
+PREV_IDLE=""
+cpuFile="/tmp/.cpu"
+
+if [[ -f "${cpuFile}" ]]; then
+    fileCont=$(cat "${cpuFile}")
+    PREV_TOTAL=$(echo "${fileCont}" | head -n 1)
+    PREV_IDLE=$(echo "${fileCont}" | tail -n 1)
+fi
+
+CPU=($(cat /proc/stat | grep '^cpu ')) # Get the total CPU statistics.
+IDLE=${CPU[4]}                         # Get the idle CPU time.
+
+# Calculate the total CPU time (includes idle so the usage math is correct).
+TOTAL=0
+
+for VALUE in "${CPU[@]:1}"; do
+    let "TOTAL=$TOTAL+$VALUE"
+done
+
+DIFF_USAGE=0
+CPU_COLOR="#5EB7FF"
+
+if [[ "${PREV_TOTAL}" != "" ]] && [[ "${PREV_IDLE}" != "" ]]; then
+    # Calculate the CPU usage since we last checked.
+    DIFF_IDLE=$((IDLE - PREV_IDLE))
+    DIFF_TOTAL=$((TOTAL - PREV_TOTAL))
+    if [[ "${DIFF_TOTAL}" -gt 0 ]]; then
+        DIFF_USAGE=$(((1000 * (DIFF_TOTAL - DIFF_IDLE) / DIFF_TOTAL + 5) / 10))
+    else
+        DIFF_USAGE=0
+    fi
+fi
+
+# Remember the total and idle CPU times for the next check.
+echo "${TOTAL}" >"${cpuFile}"
+echo "${IDLE}" >>"${cpuFile}"
+
+if [[ "${DIFF_USAGE}" -gt 90 ]]; then
+    CPU_COLOR="#FF0400"
+elif [[ "${DIFF_USAGE}" -gt 80 ]]; then
+    CPU_COLOR="#B90396"
+elif [[ "${DIFF_USAGE}" -gt 70 ]]; then
+    CPU_COLOR="#780DB7"
+elif [[ "${DIFF_USAGE}" -gt 60 ]]; then
+    CPU_COLOR=="#3F1DBF"
+else
+    CPU_COLOR="#084E9D"
+fi
+
+FULL_TEXT="[ <span color='${CPU_COLOR}'>CPU:  ${DIFF_USAGE}%</span> <span color='${TEMP_COLOR}'>TEMP:  ${TEMP_C}°C</span> ]"
+SHORT_TEXT="[ <span color='${CPU_COLOR}'> ${DIFF_USAGE}%</span> <span color='${TEMP_COLOR}'> ${TEMP_C}°C</span> ]"
+
+echo "${SHORT_TEXT}"
+echo "${SHORT_TEXT}"
+echo "#5EB7FF"

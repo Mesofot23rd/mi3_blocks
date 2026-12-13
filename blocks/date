@@ -1,0 +1,11 @@
+#!/usr/bin/bash
+case $BLOCK_BUTTON in
+    1) gsimplecal ;;                   # Left click
+    2) amixer -q sset Master toggle ;; # Middle click
+    3) gsimplecal ;;                   # Right click
+
+esac
+# $(date '+%b %d_%a %I:%M %p')
+echo "[ $(date '+%T %p') ]"
+echo "[ $(date '+%T %p') ]"
+echo "#5EB7FF"

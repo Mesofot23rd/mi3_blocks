@@ -1,0 +1,88 @@
+#!/bin/bash
+
+BATTERY=0
+
+POWER_SUPPLY="/sys/class//intel_backlight"
+IS_AC=$(cat "$POWER_SUPPLY/AC/online")
+BATT="BAT0"
+
+BATTERY_INFO=$(acpi -b | grep "Battery ${BATTERY}")
+BATTERY_STATE=$(echo "${BATTERY_INFO}" | grep -wo "Full\|Charging\|Discharging")
+BATTERY_POWER=$(echo "${BATTERY_INFO}" | grep -o '[0-9]\+%' | tr -d '%')
+# BATTERY_POWER=$(cat "${POWER_SUPPLY}/${BATT}/capacity")
+
+URGENT_VALUE=10
+
+# Define icons for each 10% increment
+
+#Discharging icons
+declare -A ICONS_DIS=(
+    [00]="󰂃"
+    [10]="󰁺"
+    [20]="󰁻"
+    [30]="󰁼"
+    [40]="󰁽"
+    [50]="󰁾"
+    [60]="󰁿"
+    [70]="󰂀"
+    [80]="󰂁"
+    [90]="󰂂"
+    [100]="󰁹"
+)
+#Charging icons
+declare -A ICONS_CHAR=(
+    [00]="󰢟"
+    [10]="󰢜"
+    [20]="󰂆"
+    [30]="󰂇"
+    [40]="󰂈"
+    [50]="󰢝"
+    [60]="󰂉"
+    [70]="󰢞"
+    [80]="󰂊"
+    [90]="󰂋"
+    [100]="󰂅"
+)
+
+# Define colors for each 10% increment
+declare -A COLORS=(
+    [00]="#FF0500" # Red
+    [10]="#FF3B00"
+    [20]="#FF6F00"
+    [30]="#FFA200"
+    [40]="#FFD700"
+    [50]="#FFD800"
+    [60]="#E3F200"
+    [70]="#ABF501"
+    [80]="#73F800"
+    [90]="#3CFB00"
+    [100]="#04FF00" # green
+)
+
+# Clamp battery power and round to nearest 10
+if [ "$BATTERY_POWER" -gt 100 ]; then
+    BATTERY_POWER=100
+elif [ "$BATTERY_POWER" -lt 0 ]; then
+    BATTERY_POWER=0
+fi
+LEVEL=$(((BATTERY_POWER + 5) / 10 * 10))
+
+COLOR=${COLORS[$LEVEL]:-${COLORS[0]}}
+
+# Select icon based on state
+if [[ "$BATTERY_STATE" == "Charging" ]]; then
+    ICON=${ICONS_CHAR[$LEVEL]:-${ICONS_CHAR[0]}}
+
+elif [[ "$BATTERY_STATE" == "Discharging" ]]; then
+    ICON=${ICONS_DIS[$LEVEL]:-${ICONS_DIS[0]}}
+
+else
+    # Full or unknown state, use discharging icon at 100%
+    ICON=${ICONS_CHAR[100]}
+fi
+
+###################################################################################
+
+echo "[ BAT: ${ICON} ${BATTERY_POWER}% ]"
+echo "[ ${ICON} ${BATTERY_POWER}% ]"
+echo "${COLOR}"
